@@ -1,0 +1,53 @@
+name: Daily News Bot
+
+on:
+  schedule:
+    # Runs daily at 8:00 AM Pakistan Standard Time (PST = UTC+5)
+    # So 3:00 AM UTC = 8:00 AM PST
+    - cron: "0 3 * * *"
+
+  # Also allow manual runs from GitHub Actions tab
+  workflow_dispatch:
+
+jobs:
+  post-news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # Restore the posted-hashes log from previous runs
+      - name: Restore posted hashes cache
+        uses: actions/cache@v4
+        with:
+          path: posted_hashes.json
+          key: posted-hashes-${{ github.run_id }}
+          restore-keys: |
+            posted-hashes-
+
+      - name: Run news bot
+        env:
+          ANTHROPIC_API_KEY:  ${{ secrets.ANTHROPIC_API_KEY }}
+          X_API_KEY:          ${{ secrets.X_API_KEY }}
+          X_API_SECRET:       ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN:     ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_SECRET:    ${{ secrets.X_ACCESS_SECRET }}
+        run: python main.py
+
+      # Save the updated posted-hashes log so duplicates are tracked across runs
+      - name: Save posted hashes cache
+        uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: posted_hashes.json
+          key: posted-hashes-${{ github.run_id }}
